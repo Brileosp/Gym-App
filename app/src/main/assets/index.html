@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gym Manager</title>
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Springfield Gym</title>
 <style>
 :root{--p:#D32F2F;--y:#F9B800;--t:#1B2433;--m:#6b7280;--l:#e8eaee}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -43,14 +43,14 @@ const add=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return i
 const dif=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
 const f=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const M={ef:'Efectivo',nq:'Transf. Nequi/Bancolombia'},ML={...M,tj:'Tarjeta (registros anteriores)'};
-const PL={dia:{n:'Plan por día',p:8000,d:0},mes:{n:'Plan mensual',p:60000,d:30},par:{n:'Plan pareja',p:100000,d:30}};
+const DPL={dia:{n:'Plan por día',p:8000,d:0},mes:{n:'Plan mensual',p:60000,d:30},par:{n:'Plan pareja',p:100000,d:30}},PIN='0000';let PL=DPL;
 const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function seed(){return{name:'Mi Gym',color:'#D32F2F',logo:'',cats:[],shift:new Date().setHours(0,0,0,0),prods:[],combos:[],mem:[],sales:[]}}
+function seed(){return{name:'Springfield Gym',color:'#D32F2F',logo:'',cats:[],plans:JSON.parse(JSON.stringify(DPL)),shift:new Date().setHours(0,0,0,0),prods:[],combos:[],mem:[],sales:[]}}
 let S;try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}S=S||seed();
 let tab='home',flt='all',lowOnly=false,cat='',q='',cart=[],mp='ef';
 const sv=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
-function migrate(){if(!Array.isArray(S.cats))S.cats=[];['prods','combos','mem','sales'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});S.prods.forEach(p=>{if(p.c===undefined)p.c=''});sv()}
+function migrate(){if(!S.plans||typeof S.plans!='object')S.plans=JSON.parse(JSON.stringify(DPL));PL=S.plans;if(!Array.isArray(S.cats))S.cats=[];['prods','combos','mem','sales'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});S.prods.forEach(p=>{if(p.c===undefined)p.c=''});sv()}
 migrate();
 const P=id=>S.prods.find(x=>x.id==id),C=id=>S.combos.find(x=>x.id==id);
 const low=()=>S.prods.filter(p=>p.s<5),left=m=>dif(m.end,T());
@@ -87,14 +87,14 @@ ${ex.slice(0,4).map(memRow).join('')||'<p class="mut">Nadie vence en los próxim
 <div class="card"><h2>Accesos rápidos</h2><div class="grid"><button class="act" onclick="go('ventas',{low:false})">🛒 Nueva venta</button><button class="pri" onclick="newMem()">Registrar socio</button><button class="out" onclick="go('ventas',{low:true})">Inventario (${l.length} alertas)</button><button class="out" onclick="go('caja')">Reportes y caja</button></div></div>`}
 function quick(id){tab='ventas';lowOnly=false;tryAdd('c',id);render();toast('Combo agregado al carrito')}
 function memRow(m){const d=left(m),st=d<0?`<span class="badge b-r">Venció hace ${-d} d</span>`:d==0?'<span class="badge b-y">Vence hoy</span>':`<span class="badge ${d<=5?'b-y':'b-g'}">${d} días</span>`;
-return`<div class="row" style="padding:8px 0;border-top:1px solid var(--l)"><div><b>${esc(m.n)}</b> <button class="chip" style="padding:2px 8px" onclick="editMem(${m.id})">✏️</button><div class="mut">${PL[m.pl].n} · ${m.end}${m.bd?' · 🎂 '+m.bd.slice(8)+'/'+m.bd.slice(5,7):''}</div>${st}</div><div style="display:flex;gap:6px;flex-direction:column"><button class="act" onclick="wa(${m.id})">WhatsApp</button><button class="out" onclick="renew(${m.id})">Renovar</button></div></div>`}
+return`<div class="row" style="padding:8px 0;border-top:1px solid var(--l)"><div><b>${esc(m.n)}</b> <button class="chip" style="padding:2px 8px" onclick="editMem(${m.id})">✏️</button><div class="mut">${(PL[m.pl]||{n:'Plan eliminado'}).n} · ${m.end}${m.bd?' · 🎂 '+m.bd.slice(8)+'/'+m.bd.slice(5,7):''}</div>${st}</div><div style="display:flex;gap:6px;flex-direction:column"><button class="act" onclick="wa(${m.id})">WhatsApp</button><button class="out" onclick="renew(${m.id})">Renovar</button></div></div>`}
 function socios(){let a=S.mem.slice().sort((x,y)=>x.end<y.end?-1:1);if(flt=='exp')a=a.filter(m=>left(m)<=5);if(flt=='ven')a=a.filter(m=>left(m)<0);
 return`<div class="row"><h1>Socios</h1><button class="act" onclick="newMem()">+ Nuevo socio</button></div><div class="chips"><button class="out" onclick="bdM()">🎂 Sorteo de cumpleaños</button></div><div class="chips">${[['all','Todos'],['exp','Por vencer'],['ven','Vencidos']].map(x=>`<button class="chip ${flt==x[0]?'on':''}" onclick="go('socios',{f:'${x[0]}'})">${x[1]}</button>`).join('')}</div><div class="card">${a.map(memRow).join('')||'<p class="mut">No hay socios en este filtro.</p>'}</div>`}
 function planSel(sel){return`<select id="plan">${Object.keys(PL).map(k=>`<option value="${k}" ${k==sel?'selected':''}>${PL[k].n} - ${f(PL[k].p)}</option>`).join('')}</select>`}
-function newMem(){modal(`<h2>Registrar socio</h2><input id="nm" placeholder="Nombre (o nombres si es pareja)"><input id="ph" type="tel" placeholder="Celular (WhatsApp)"><p class="mut">Fecha de cumpleaños (opcional)</p><input id="bd" type="date">${planSel('mes')}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="saveMem()">Registrar y cobrar</button>`)}
+function newMem(){if(!Object.keys(PL).length)return toast('Primero crea un plan en Config.');modal(`<h2>Registrar socio</h2><input id="nm" placeholder="Nombre (o nombres si es pareja)"><input id="ph" type="tel" placeholder="Celular (WhatsApp)"><p class="mut">Fecha de cumpleaños (opcional)</p><input id="bd" type="date">${planSel('mes')}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="saveMem()">Registrar y cobrar</button>`)}
 function saveMem(){const n=$('#nm').value.trim(),ph=$('#ph').value.trim(),pl=$('#plan').value;if(!n||ph.replace(/\D/g,'').length<10)return toast('Escribe nombre y celular de 10 dígitos');
 S.mem.push({id:Date.now(),n,ph,pl,bd:$('#bd').value,end:add(T(),PL[pl].d)});rec('mem',mp,PL[pl].p,PL[pl].n+' - '+n);sv();close();toast('Socio registrado');render()}
-function renew(id){const m=S.mem.find(x=>x.id==id);modal(`<h2>Renovar a ${esc(m.n)}</h2>${planSel(m.pl)}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="doRenew(${id})">Cobrar renovación</button>`)}
+function renew(id){if(!Object.keys(PL).length)return toast('Primero crea un plan en Config.');const m=S.mem.find(x=>x.id==id);modal(`<h2>Renovar a ${esc(m.n)}</h2>${planSel(m.pl)}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="doRenew(${id})">Cobrar renovación</button>`)}
 function doRenew(id){const m=S.mem.find(x=>x.id==id),pl=$('#plan').value,base=left(m)>0?m.end:T();m.pl=pl;m.end=add(base,PL[pl].d);rec('mem',mp,PL[pl].p,'Renovación '+PL[pl].n+' - '+m.n);sv();close();toast('Renovado hasta '+m.end);render()}
 let bdMo=new Date().getMonth()+1,bdW=null;
 const bdList=()=>S.mem.filter(m=>m.bd&&+m.bd.slice(5,7)==bdMo).sort((a,b)=>a.bd.slice(8)-b.bd.slice(8));
@@ -164,9 +164,15 @@ function closeShift(){modal(`<h2>Reporte del turno</h2><pre>${esc(report())}</pr
 function cfg(){return`<h1>Configuración</h1><div class="card"><p class="mut">Nombre del gimnasio</p><input value="${esc(S.name)}" onchange="S.name=this.value||'Mi Gym';sv();render()"><p class="mut">Color principal</p><input type="color" value="${S.color}" onchange="S.color=this.value;sv();render()" style="height:46px"><div class="chips">${['#D32F2F','#1565C0','#2E7D32','#6A1B9A','#E65100'].map(c=>`<button class="chip" style="background:${c};width:38px;height:38px" onclick="S.color='${c}';sv();render()"></button>`).join('')}</div>
 <p class="mut">Logo</p><input type="file" accept="image/*" onchange="setLogo(this.files[0])"><button class="out" onclick="S.logo='';sv();render()">Quitar logo</button></div>
 <div class="card"><h2>Respaldo de datos</h2><p class="mut">${S.bk?'Último respaldo: '+S.bk:'Aún no has hecho un respaldo.'}</p><button class="act" style="width:100%;margin:8px 0" onclick="exportDB()">Exportar respaldo (Drive / WhatsApp)</button><p class="mut">Restaurar desde un archivo de respaldo</p><input type="file" onchange="importDB(this.files[0]);this.value=''"></div>
-<div class="card"><h2>Planes</h2>${Object.values(PL).map(p=>`<div class="row"><span>${p.n}</span><b>${f(p.p)}</b></div>`).join('')}</div>
-<button class="out" onclick="resetAll()">Borrar todos los datos</button><p class="mut" style="margin-top:10px">Versión 1.4 · los datos se guardan solo en este celular</p>`}
-function resetAll(){ask('¿Borrar TODOS los datos (socios, productos, combos y ventas)? Esta acción no se puede deshacer. Haz un respaldo antes.',()=>{try{localStorage.removeItem(K)}catch(e){}S=seed();cart=[];sv();render();toast('Datos borrados: todo en 0')})}
+<div class="card"><div class="row"><h2>Planes</h2><button class="act" onclick="planForm()">+ Nuevo plan</button></div>${Object.keys(PL).map(k=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span>${esc(PL[k].n)}<div class="mut">${PL[k].d?PL[k].d+' días':'Solo el día de hoy'}</div></span><span><b>${f(PL[k].p)}</b> <button class="chip" onclick="planForm('${k}')">✏️</button></span></div>`).join('')||'<p class="mut">No hay planes. Crea uno.</p>'}</div>
+<button class="out" onclick="resetAll()">Borrar todos los datos</button><p class="mut" style="margin-top:10px">Versión 1.5 · los datos se guardan solo en este celular</p>`}
+function resetAll(){modal(`<h2>Borrar todos los datos</h2><p style="margin:8px 0">Se borrarán socios, productos, combos, ventas y planes. No se puede deshacer. Haz un respaldo antes.</p><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="Contraseña"><div class="grid"><button class="out" onclick="close()">Cancelar</button><button class="pri" onclick="doReset()">Borrar</button></div>`)}
+function doReset(){if($('#pin').value!==PIN)return toast('Contraseña incorrecta');try{localStorage.removeItem(K)}catch(e){}S=seed();cart=[];migrate();close();render();toast('Datos borrados: todo en 0')}
+function planForm(k){const p=k?PL[k]:{n:'',p:'',d:30};
+modal(`<h2>${k?'Editar':'Nuevo'} plan</h2><input id="qn" placeholder="Nombre del plan" value="${esc(p.n)}"><input id="qp" type="number" inputmode="numeric" placeholder="Precio" value="${p.p}"><p class="mut">Duración en días (0 = solo el día de hoy)</p><input id="qd" type="number" inputmode="numeric" min="0" value="${p.d}"><button class="pri" style="width:100%" onclick="savePlan('${k||''}')">Guardar</button>${k?`<button class="out" style="width:100%;margin-top:8px" onclick="delPlan('${k}')">Eliminar plan</button>`:''}`)}
+function savePlan(k){const n=$('#qn').value.trim(),pr=parseFloat($('#qp').value),d=parseInt($('#qd').value);if(!n)return toast('Escribe el nombre');if(!(pr>=0))return toast('Escribe el precio');if(!(d>=0))return toast('Escribe la duración en días');
+PL[k||'p'+Date.now()]={n,p:pr,d};sv();close();render();toast('Plan guardado')}
+function delPlan(k){const u=S.mem.filter(m=>m.pl==k).length;ask('¿Eliminar este plan?'+(u?' '+u+' socio(s) lo tienen asignado: seguirán en la lista, pero tendrás que elegir otro plan al renovar.':''),()=>{delete PL[k];sv();render()})}
 function ask(m,fn){window._ok=fn;modal(`<h2>Confirmar</h2><p style="margin:8px 0 14px">${esc(m)}</p><div class="grid"><button class="out" onclick="close()">Cancelar</button><button class="pri" onclick="close();window._ok()">Aceptar</button></div>`)}
 function setLogo(file){if(!file)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=160/Math.max(i.width,i.height);c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');sv();render()};i.src=r.result};r.readAsDataURL(file)}
 function exportDB(){S.bk=T();sv();const n='respaldo-gym-'+T()+'.json',j=JSON.stringify(S);

@@ -1,4 +1,4 @@
-# Gym Manager (Android)
+# Springfield Gym (Android)
 
 App de gestión para gimnasio: socios, vencimientos con WhatsApp, cumpleaños y sorteo, ventas (POS) con combos e inventario por categorías, cierre de caja por método de pago, informes (día, mes, semestre, año) y respaldo exportable.
 
