@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gym Manager</title>
+<style>
+:root{--p:#D32F2F;--y:#F9B800;--t:#1B2433;--m:#6b7280;--l:#e8eaee}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{font:15px system-ui,sans-serif;color:var(--t);background:#fff;padding:12px 12px 84px;max-width:640px;margin:auto}
+h1{font-size:21px}h2{font-size:17px;margin:0 0 8px}.mut{color:var(--m);font-size:13px}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.logo{width:56px;height:56px;border-radius:12px;background:var(--p);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;object-fit:cover;flex:none}
+.card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}
+.big{font-size:22px;font-weight:800;color:var(--p)}
+.alert{background:#fff6d6;border:1px solid var(--y);border-radius:12px;padding:10px;margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.alert.red{background:#fdeaea;border-color:var(--p)}
+button{font:inherit;border:0;border-radius:10px;padding:9px 12px;cursor:pointer}
+.act{background:var(--y);color:#2a2000;font-weight:700}
+.pri{background:var(--p);color:#fff;font-weight:700}
+.out{background:#fff;color:var(--p);border:1.5px solid var(--p);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{background:#fff;border:1.5px solid var(--l);color:var(--t);padding:7px 10px;font-size:13px}
+.chip.on{border-color:var(--p);color:var(--p);font-weight:700;background:#fdf1f1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px}
+.b-r{background:var(--p);color:#fff}.b-y{background:var(--y);color:#2a2000}.b-g{background:#e7f6ec;color:#176b3a}
+input,select{font:inherit;width:100%;padding:10px;border:1.5px solid var(--l);border-radius:10px;margin:4px 0 8px;background:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--l);display:flex;padding:4px 0 max(6px,env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--m);font-size:11px;padding:6px 0;border-radius:0}
+nav button b{display:block;font-size:20px;font-weight:400}nav .on{color:var(--p);font-weight:700;box-shadow:inset 0 -3px var(--p)}
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prod{border:1px solid var(--l);border-radius:12px;padding:10px;text-align:left;background:#fff;color:var(--t)}
+.prod.lowc{border-color:var(--p)}
+.cart{position:sticky;bottom:70px;box-shadow:0 -4px 14px #0002}
+.ov{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:9}
+.md{background:#fff;width:100%;max-width:640px;margin:auto;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--t);color:#fff;padding:9px 14px;border-radius:20px;opacity:0;transition:.2s;pointer-events:none;z-index:20}
+#toast.show{opacity:1}
+pre{white-space:pre-wrap;font:13px monospace;background:#f6f7f9;padding:10px;border-radius:10px}
+</style></head><body><div id="main"></div>
+<nav id="nav"></nav><div id="toast"></div>
+<script>
+const K='gymapp1',$=s=>document.querySelector(s);
+const iso=d=>d.toLocaleDateString('sv'),T=()=>iso(new Date());
+const add=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const dif=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
+const f=n=>'$'+Math.round(n).toLocaleString('es-CO');
+const M={ef:'Efectivo',nq:'Transf. Nequi/Bancolombia'},ML={...M,tj:'Tarjeta (registros anteriores)'};
+const PL={dia:{n:'Plan por día',p:8000,d:0},mes:{n:'Plan mensual',p:60000,d:30},par:{n:'Plan pareja',p:100000,d:30}};
+const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function seed(){return{name:'Mi Gym',color:'#D32F2F',logo:'',cats:[],shift:new Date().setHours(0,0,0,0),prods:[],combos:[],mem:[],sales:[]}}
+let S;try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}S=S||seed();
+let tab='home',flt='all',lowOnly=false,cat='',q='',cart=[],mp='ef';
+const sv=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+function migrate(){if(!Array.isArray(S.cats))S.cats=[];['prods','combos','mem','sales'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});S.prods.forEach(p=>{if(p.c===undefined)p.c=''});sv()}
+migrate();
+const P=id=>S.prods.find(x=>x.id==id),C=id=>S.combos.find(x=>x.id==id);
+const low=()=>S.prods.filter(p=>p.s<5),left=m=>dif(m.end,T());
+const toast=m=>{const e=$('#toast');e.textContent=m;e.className='show';setTimeout(()=>e.className='',2200)};
+const inShift=()=>S.sales.filter(s=>s.t>=S.shift);
+const byM=a=>{const o={ef:0,nq:0};a.forEach(s=>o[s.m]=(o[s.m]||0)+s.total);return o};
+const sum=a=>a.reduce((x,s)=>x+s.total,0);
+const monthS=()=>{const p=T().slice(0,7);return S.sales.filter(s=>iso(new Date(s.t)).startsWith(p))};
+const rec=(k,m,total,d)=>S.sales.push({t:Date.now(),k,m,total,d});
+const logo=()=>S.logo?`<img class="logo" src="${S.logo}">`:`<div class="logo">${esc(S.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</div>`;
+const mpick=()=>`<div class="chips mp">${Object.keys(M).map(k=>`<button class="chip ${mp==k?'on':''}" onclick="setM('${k}')">${M[k]}</button>`).join('')}</div>`;
+function setM(k){mp=k;document.querySelectorAll('.mp').forEach(e=>e.outerHTML=mpick())}
+function go(t,o){tab=t;if(o&&o.f)flt=o.f;if(o&&'low'in o)lowOnly=o.low;render()}
+function modal(h){close();const d=document.createElement('div');d.className='ov';d.id='ov';d.onclick=e=>{if(e.target==d)close()};d.innerHTML=`<div class="md">${h}</div>`;document.body.appendChild(d)}
+function close(){const o=$('#ov');if(o)o.remove()}
+function waTo(m,msg){const ph=m.ph.replace(/\D/g,''),n=ph.length==10?'57'+ph:ph;location.href='https://wa.me/'+n+'?text='+encodeURIComponent(msg)}
+function wa(id){const m=S.mem.find(x=>x.id==id),d=left(m);waTo(m,`Hola ${m.n}, te escribimos de ${S.name}. Tu plan ${d<0?'venció':'vence'} el ${m.end}. ¿Renovamos tu mensualidad?`)}
+function waB(id){const m=S.mem.find(x=>x.id==id);waTo(m,`¡Feliz cumpleaños, ${m.n}! 🎂 De parte de ${S.name} te deseamos un excelente día.`)}
+function waW(id){const m=S.mem.find(x=>x.id==id);waTo(m,`¡Felicidades ${m.n}! 🎉 Ganaste el sorteo de cumpleaños de ${MN[bdMo-1]} en ${S.name}. Escríbenos para reclamar tu premio.`)}
+function render(){document.documentElement.style.setProperty('--p',S.color);
+$('#nav').innerHTML=[['home','🏠','Inicio'],['socios','👥','Socios'],['ventas','🛍️','Ventas'],['caja','💳','Caja/Pagos'],['cfg','⚙️','Config.']].map(a=>`<button class="${tab==a[0]?'on':''}" onclick="go('${a[0]}')"><b>${a[1]}</b>${a[2]}</button>`).join('');
+$('#main').innerHTML={home,socios,ventas,caja,cfg}[tab]();if(tab=='ventas'){plist();cartR()}if(tab!=window.lt){scrollTo(0,0);window.lt=tab}}
+function home(){const l=low(),z=l.some(p=>p.s==0),ex=S.mem.filter(m=>left(m)<=5).sort((a,b)=>a.end<b.end?-1:1),ms=monthS(),c=byM(inShift());
+return`<div class="head">${logo()}<div><h1>¡Hola, Administrador!</h1><p class="mut">Resumen de ${esc(S.name)} · ${T()}</p></div></div>
+${l.length?`<div class="alert ${z?'red':''}"><span>${z?'🚨':'⚠️'} <b>Alerta de inventario:</b> ${l.length} producto${l.length>1?'s':''} con bajo stock (&lt;5 uds.)</span><button class="act" onclick="restock()">Ver alerta</button></div>`:''}
+<div class="grid"><div class="card"><span class="mut">Socios activos</span><div class="big">${S.mem.filter(m=>left(m)>=0).length}</div></div>
+<div class="card"><span class="mut">Por vencer (5 días)</span><div class="big">${S.mem.filter(m=>left(m)>=0&&left(m)<=5).length}</div></div>
+<div class="card"><span class="mut">Ingresos del mes</span><div class="big">${f(sum(ms))}</div></div>
+<div class="card"><span class="mut">Ventas de productos</span><div class="big">${f(sum(ms.filter(s=>s.k=='prod')))}</div></div></div>
+<div class="card" style="margin-top:10px"><div class="row"><h2>Cierre de caja del día</h2><button class="out" onclick="go('caja')">Cerrar turno</button></div><div class="big">${f(c.ef+c.nq+c.tj)}</div><div class="chips"><span class="chip">💵 ${f(c.ef)}</span><span class="chip">📱 ${f(c.nq)}</span>${c.tj?`<span class="chip">Tarjeta (ant.) ${f(c.tj)}</span>`:''}</div></div>
+<div class="card"><div class="row"><h2>Venta rápida</h2><button class="out" onclick="go('ventas');comboM()">✏️ Editar</button></div><div class="chips">${S.combos.map(c=>`<button class="act" onclick="quick(${c.id})">${esc(c.n)} (${f(c.p)})</button>`).join('')||'<p class="mut">Aún no tienes combos. Crea uno con Editar.</p>'}</div></div>
+<div class="card"><div class="row"><h2>Próximos a vencer</h2><button class="out" onclick="go('socios',{f:'exp'})">Ver todos</button></div>
+${ex.slice(0,4).map(memRow).join('')||'<p class="mut">Nadie vence en los próximos 5 días.</p>'}</div>
+<div class="card"><h2>Accesos rápidos</h2><div class="grid"><button class="act" onclick="go('ventas',{low:false})">🛒 Nueva venta</button><button class="pri" onclick="newMem()">Registrar socio</button><button class="out" onclick="go('ventas',{low:true})">Inventario (${l.length} alertas)</button><button class="out" onclick="go('caja')">Reportes y caja</button></div></div>`}
+function quick(id){tab='ventas';lowOnly=false;tryAdd('c',id);render();toast('Combo agregado al carrito')}
+function memRow(m){const d=left(m),st=d<0?`<span class="badge b-r">Venció hace ${-d} d</span>`:d==0?'<span class="badge b-y">Vence hoy</span>':`<span class="badge ${d<=5?'b-y':'b-g'}">${d} días</span>`;
+return`<div class="row" style="padding:8px 0;border-top:1px solid var(--l)"><div><b>${esc(m.n)}</b> <button class="chip" style="padding:2px 8px" onclick="editMem(${m.id})">✏️</button><div class="mut">${PL[m.pl].n} · ${m.end}${m.bd?' · 🎂 '+m.bd.slice(8)+'/'+m.bd.slice(5,7):''}</div>${st}</div><div style="display:flex;gap:6px;flex-direction:column"><button class="act" onclick="wa(${m.id})">WhatsApp</button><button class="out" onclick="renew(${m.id})">Renovar</button></div></div>`}
+function socios(){let a=S.mem.slice().sort((x,y)=>x.end<y.end?-1:1);if(flt=='exp')a=a.filter(m=>left(m)<=5);if(flt=='ven')a=a.filter(m=>left(m)<0);
+return`<div class="row"><h1>Socios</h1><button class="act" onclick="newMem()">+ Nuevo socio</button></div><div class="chips"><button class="out" onclick="bdM()">🎂 Sorteo de cumpleaños</button></div><div class="chips">${[['all','Todos'],['exp','Por vencer'],['ven','Vencidos']].map(x=>`<button class="chip ${flt==x[0]?'on':''}" onclick="go('socios',{f:'${x[0]}'})">${x[1]}</button>`).join('')}</div><div class="card">${a.map(memRow).join('')||'<p class="mut">No hay socios en este filtro.</p>'}</div>`}
+function planSel(sel){return`<select id="plan">${Object.keys(PL).map(k=>`<option value="${k}" ${k==sel?'selected':''}>${PL[k].n} - ${f(PL[k].p)}</option>`).join('')}</select>`}
+function newMem(){modal(`<h2>Registrar socio</h2><input id="nm" placeholder="Nombre (o nombres si es pareja)"><input id="ph" type="tel" placeholder="Celular (WhatsApp)"><p class="mut">Fecha de cumpleaños (opcional)</p><input id="bd" type="date">${planSel('mes')}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="saveMem()">Registrar y cobrar</button>`)}
+function saveMem(){const n=$('#nm').value.trim(),ph=$('#ph').value.trim(),pl=$('#plan').value;if(!n||ph.replace(/\D/g,'').length<10)return toast('Escribe nombre y celular de 10 dígitos');
+S.mem.push({id:Date.now(),n,ph,pl,bd:$('#bd').value,end:add(T(),PL[pl].d)});rec('mem',mp,PL[pl].p,PL[pl].n+' - '+n);sv();close();toast('Socio registrado');render()}
+function renew(id){const m=S.mem.find(x=>x.id==id);modal(`<h2>Renovar a ${esc(m.n)}</h2>${planSel(m.pl)}<p class="mut">Método de pago</p>${mpick()}<button class="pri" style="width:100%" onclick="doRenew(${id})">Cobrar renovación</button>`)}
+function doRenew(id){const m=S.mem.find(x=>x.id==id),pl=$('#plan').value,base=left(m)>0?m.end:T();m.pl=pl;m.end=add(base,PL[pl].d);rec('mem',mp,PL[pl].p,'Renovación '+PL[pl].n+' - '+m.n);sv();close();toast('Renovado hasta '+m.end);render()}
+let bdMo=new Date().getMonth()+1,bdW=null;
+const bdList=()=>S.mem.filter(m=>m.bd&&+m.bd.slice(5,7)==bdMo).sort((a,b)=>a.bd.slice(8)-b.bd.slice(8));
+function editMem(id){const m=S.mem.find(x=>x.id==id);modal(`<h2>Editar socio</h2><input id="en" value="${esc(m.n)}" placeholder="Nombre"><input id="ep" type="tel" value="${esc(m.ph)}" placeholder="Celular"><p class="mut">Fecha de cumpleaños</p><input id="eb" type="date" value="${m.bd||''}"><button class="pri" style="width:100%" onclick="saveEdit(${id})">Guardar</button><button class="out" style="width:100%;margin-top:8px" onclick="delMem(${id})">Eliminar socio</button>`)}
+function saveEdit(id){const m=S.mem.find(x=>x.id==id),n=$('#en').value.trim(),ph=$('#ep').value.trim();if(!n||ph.replace(/\D/g,'').length<10)return toast('Escribe nombre y celular de 10 dígitos');Object.assign(m,{n,ph,bd:$('#eb').value});sv();close();render();toast('Socio actualizado')}
+function delMem(id){ask('¿Eliminar este socio?',()=>{S.mem=S.mem.filter(x=>x.id!=id);sv();render()})}
+function bdM(){const l=bdList(),w=bdW&&l.find(m=>m.id==bdW);
+modal(`<h2>🎂 Sorteo de cumpleaños</h2><select onchange="bdMo=+this.value;bdW=null;bdM()">${MN.map((n,i)=>`<option value="${i+1}" ${i+1==bdMo?'selected':''}>${n}</option>`).join('')}</select><p class="mut">${l.length} socio${l.length==1?'':'s'} con cumpleaños en ${MN[bdMo-1]}</p>
+${w?`<div class="card" style="border-color:var(--p);text-align:center"><div class="mut">Ganador/a</div><div class="big">🎉 ${esc(w.n)}</div><button class="act" onclick="waW(${w.id})">Avisar por WhatsApp</button></div>`:''}
+<button class="pri" style="width:100%;margin-bottom:8px" onclick="draw()" ${l.length?'':'disabled'}>${w?'Sortear de nuevo':'Sortear ganador'}</button>
+${l.map(m=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span>${m.bd.slice(8)}/${m.bd.slice(5,7)} · ${esc(m.n)}</span><button class="out" onclick="waB(${m.id})">Felicitar</button></div>`).join('')||'<p class="mut">Nadie tiene cumpleaños este mes. Agrega la fecha en la ficha de cada socio (✏️).</p>'}`)}
+function draw(){const l=bdList();if(!l.length)return;bdW=l[Math.floor(Math.random()*l.length)].id;bdM()}
+function comboM(){modal(`<h2>Ventas rápidas (combos)</h2>${S.combos.map(c=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span><b>${esc(c.n)}</b><div class="mut">${f(c.p)} · ${[...new Set(c.i)].map(i=>{const p=P(i),q=c.i.filter(x=>x==i).length;return (q>1?q+'x ':'')+(p?p.n:'?')}).join(' + ')}</div></span><button class="out" onclick="comboForm(${c.id})">✏️</button></div>`).join('')||'<p class="mut">Aún no hay combos.</p>'}<button class="pri" style="width:100%;margin-top:10px" onclick="comboForm()">+ Nuevo combo</button>`)}
+function comboForm(id){if(!S.prods.length){toast('Primero crea productos');return}const c=id?C(id):{n:'',p:'',i:[]};
+modal(`<h2>${id?'Editar':'Nuevo'} combo</h2><input id="cn" placeholder="Nombre (ej. Agua + Proteína)" value="${esc(c.n)}"><input id="cp" type="number" inputmode="numeric" placeholder="Precio del combo" value="${c.p}"><p class="mut">Unidades de cada producto que incluye</p>${S.prods.map(p=>`<div class="row"><span>${esc(p.n)}</span><input class="cq" data-id="${p.id}" type="number" min="0" inputmode="numeric" style="width:80px" value="${c.i.filter(x=>x==p.id).length}"></div>`).join('')}<button class="pri" style="width:100%" onclick="saveCombo(${id||0})">Guardar</button>${id?`<button class="out" style="width:100%;margin-top:8px" onclick="delCombo(${id})">Eliminar combo</button>`:''}`)}
+function saveCombo(id){const n=$('#cn').value.trim(),pr=parseFloat($('#cp').value),i=[];document.querySelectorAll('.cq').forEach(e=>{for(let k=0;k<(parseInt(e.value)||0);k++)i.push(+e.dataset.id)});
+if(!n)return toast('Escribe el nombre');if(!(pr>=0))return toast('Escribe el precio');if(!i.length)return toast('Agrega al menos un producto');
+if(id){Object.assign(C(id),{n,p:pr,i});cart=cart.filter(l=>!(l.k=='c'&&l.id==id))}else S.combos.push({id:Date.now(),n,p:pr,i});sv();render();comboM();toast('Combo guardado')}
+function delCombo(id){ask('¿Eliminar este combo?',()=>{cart=cart.filter(l=>!(l.k=='c'&&l.id==id));S.combos=S.combos.filter(c=>c.id!=id);sv();render();comboM()})}
+function ventas(){return`<div class="row"><h1>Ventas / Tienda</h1><button class="act" onclick="prodForm()">+ Producto</button></div><input id="q" placeholder="🔍 Buscar producto o combo..." value="${esc(q)}" oninput="q=this.value;plist()"><div class="chips">${S.combos.map(c=>`<button class="act" onclick="tryAdd('c',${c.id})">⚡ ${esc(c.n)} (${f(c.p)})</button>`).join('')}<button class="out" onclick="comboM()">✏️ Combos</button></div>
+<div class="chips"><button class="chip ${!cat?'on':''}" onclick="setCat('')">Todas</button>${S.cats.map(c=>`<button class="chip ${cat==c?'on':''}" onclick="setCat(${JSON.stringify(c).replace(/"/g,'&quot;')})">${esc(c)}</button>`).join('')}<button class="out" onclick="catsM()">⚙ Categorías</button></div><div class="chips"><button class="chip ${lowOnly?'on':''}" onclick="go('ventas',{low:!lowOnly})">Bajo stock (${low().length})</button>${low().length?'<button class="out" onclick="restock()">Reabastecer</button>':''}</div><div class="pg" id="pl"></div><div class="card cart" id="cart"></div>`}
+function setCat(c){cat=c;render()}
+function prodForm(id){const p=id?P(id):{n:'',p:'',s:'',c:cat};
+modal(`<h2>${id?'Editar':'Nuevo'} producto</h2><input id="pn" placeholder="Nombre" value="${esc(p.n)}"><input id="pp" type="number" inputmode="numeric" placeholder="Precio" value="${p.p}"><input id="ps" type="number" inputmode="numeric" placeholder="Unidades en stock" value="${p.s}"><select id="pc" onchange="$('#nc').style.display=this.value=='__n'?'block':'none'"><option value="">Sin categoría</option>${S.cats.map(c=>`<option ${c==p.c?'selected':''}>${esc(c)}</option>`).join('')}<option value="__n">+ Nueva categoría...</option></select><input id="nc" placeholder="Nombre de la nueva categoría" style="display:none"><button class="pri" style="width:100%" onclick="saveProd(${id||0})">Guardar</button>${id?`<button class="out" style="width:100%;margin-top:8px" onclick="delProd(${id})">Eliminar producto</button>`:''}`)}
+function saveProd(id){const n=$('#pn').value.trim(),pr=parseFloat($('#pp').value),st=parseInt($('#ps').value);let c=$('#pc').value;
+if(!n)return toast('Escribe el nombre');if(!(pr>=0))return toast('Escribe el precio');if(!(st>=0))return toast('Escribe las unidades en stock');
+if(c=='__n'){c=$('#nc').value.trim();if(!c)return toast('Escribe el nombre de la categoría');if(!S.cats.includes(c))S.cats.push(c)}
+if(id){Object.assign(P(id),{n,p:pr,s:st,c});cart=cart.filter(l=>l.k=='c'||l.id!=id)}else S.prods.push({id:Date.now(),n,p:pr,s:st,c});
+sv();close();render();toast('Producto guardado')}
+function delProd(id){ask('¿Eliminar este producto? También se quitarán los combos que lo incluyen.',()=>{
+cart=cart.filter(l=>!(l.k=='p'&&l.id==id)&&!(l.k=='c'&&C(l.id).i.includes(id)));S.combos=S.combos.filter(c=>!c.i.includes(id));S.prods=S.prods.filter(p=>p.id!=id);sv();render();toast('Producto eliminado')})}
+function catsM(){modal(`<h2>Categorías</h2>${S.cats.map((c,i)=>`<div class="row"><input value="${esc(c)}" onchange="renCat(${i},this.value)"><button class="out" style="margin-bottom:8px" onclick="delCat(${i})">Eliminar</button></div>`).join('')||'<p class="mut">Aún no hay categorías.</p>'}<input id="ncat" placeholder="Nueva categoría"><button class="pri" style="width:100%" onclick="addCat()">Agregar categoría</button>`)}
+function addCat(){const v=$('#ncat').value.trim();if(!v)return toast('Escribe el nombre');if(S.cats.includes(v))return toast('Esa categoría ya existe');S.cats.push(v);sv();catsM();render()}
+function renCat(i,v){v=v.trim();const o=S.cats[i];if(!v||(v!=o&&S.cats.includes(v))){toast('Nombre no válido o repetido');return catsM()}S.cats[i]=v;S.prods.forEach(p=>{if(p.c==o)p.c=v});if(cat==o)cat=v;sv();catsM();render()}
+function delCat(i){const o=S.cats[i];ask('¿Eliminar la categoría "'+o+'"? Sus productos quedarán sin categoría.',()=>{S.cats.splice(i,1);S.prods.forEach(p=>{if(p.c==o)p.c=''});if(cat==o)cat='';sv();catsM();render()})}
+function plist(){const s=q.toLowerCase();$('#pl').innerHTML=S.prods.filter(p=>p.n.toLowerCase().includes(s)&&(!lowOnly||p.s<5)&&(!cat||p.c==cat)).map(p=>`<div class="prod ${p.s<5?'lowc':''}"><b>${esc(p.n)}</b><div class="mut">${esc(p.c||'Sin categoría')}</div><div>${f(p.p)}</div><div class="row"><span class="badge ${p.s==0?'b-r':p.s<5?'b-y':'b-g'}">${p.s==0?'Agotado':p.s<5?'Quedan '+p.s:p.s+' uds'}</span>${p.s<5?`<button class="out" style="padding:3px 8px" onclick="rs(${p.id})">+5</button>`:''}</div><div style="display:flex;gap:6px;margin-top:6px"><button class="pri" style="flex:1" onclick="tryAdd('p',${p.id})">Agregar</button><button class="out" onclick="prodForm(${p.id})">✏️</button></div></div>`).join('')||'<p class="mut" style="grid-column:1/-1">'+(S.prods.length?'Sin resultados.':'Aún no hay productos. Toca "+ Producto" para crear el primero.')+'</p>'}
+const need=c=>{const o={};c.forEach(l=>(l.k=='p'?[l.id]:C(l.id).i).forEach(i=>o[i]=(o[i]||0)+l.q));return o};
+function tryAdd(k,id){const n=cart.map(l=>({...l})),l=n.find(x=>x.k==k&&x.id==id);l?l.q++:n.push({k,id,q:1});
+const nd=need(n);if(Object.keys(nd).some(i=>nd[i]>P(i).s))return toast('Stock insuficiente');cart=n;if(tab=='ventas')cartR()}
+const lp=l=>(l.k=='p'?P(l.id):C(l.id));
+function qty(i,d){cart[i].q+=d;if(cart[i].q<1)cart.splice(i,1);else{const nd=need(cart);if(Object.keys(nd).some(x=>nd[x]>P(x).s)){cart[i].q--;toast('Stock insuficiente')}}cartR()}
+function cartR(){const t=cart.reduce((a,l)=>a+lp(l).p*l.q,0);$('#cart').innerHTML=`<h2>Carrito</h2>${cart.map((l,i)=>`<div class="row" style="margin:4px 0"><span>${esc(lp(l).n)}</span><span><button class="chip" onclick="qty(${i},-1)">−</button> ${l.q} <button class="chip" onclick="qty(${i},1)">+</button> ${f(lp(l).p*l.q)}</span></div>`).join('')||'<p class="mut">Agrega productos o combos.</p>'}${mpick()}<button class="act" style="width:100%;font-size:16px" onclick="cobrar()">Cobrar ${f(t)}</button>`}
+function cobrar(){if(!cart.length)return toast('El carrito está vacío');const t=cart.reduce((a,l)=>a+lp(l).p*l.q,0),nd=need(cart);Object.keys(nd).forEach(i=>P(i).s-=nd[i]);
+rec('prod',mp,t,cart.map(l=>l.q+'x '+lp(l).n).join(', '));cart=[];sv();toast('Venta cobrada');render()}
+function restock(){const l=low();if(!l.length){close();return}modal(`<h2>Reabastecimiento rápido</h2>${l.map(p=>`<div class="row" style="margin:8px 0"><span><b>${esc(p.n)}</b> <span class="badge ${p.s==0?'b-r':'b-y'}">${p.s} uds</span></span><button class="act" onclick="rs(${p.id},1)">+5 uds</button></div>`).join('')}<button class="pri" style="width:100%" onclick="rsAll()">+5 a todos los de bajo stock</button>`)}
+function rs(id,m){P(id).s+=5;sv();render();if(m)restock();toast('+5 unidades')}
+function rsAll(){low().forEach(p=>p.s+=5);sv();close();render();toast('Stock repuesto')}
+function report(){const a=inShift(),c=byM(a),mem=sum(a.filter(s=>s.k=='mem')),pr=sum(a.filter(s=>s.k=='prod'));
+return`CIERRE DE CAJA - ${S.name}\n${new Date().toLocaleString('es-CO')}\n\nEfectivo: ${f(c.ef)}\nTransferencia (Nequi/Bancolombia): ${f(c.nq)}${c.tj?'\nTarjeta (anterior): '+f(c.tj):''}\n\nMembresías: ${f(mem)}\nProductos: ${f(pr)}\nTOTAL: ${f(mem+pr)}\nMovimientos: ${a.length}`}
+function caja(){const a=inShift(),c=byM(a);return`<h1>Caja / Pagos</h1><div class="card"><span class="mut">Total del turno</span><div class="big">${f(sum(a))}</div>
+${Object.keys(c).map(k=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span>${ML[k]}</span><b>${f(c[k])}</b></div>`).join('')}
+<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span>Membresías</span><b>${f(sum(a.filter(s=>s.k=='mem')))}</b></div><div class="row"><span>Productos</span><b>${f(sum(a.filter(s=>s.k=='prod')))}</b></div></div>
+<div class="grid"><button class="act" onclick="copy()">Copiar reporte</button><button class="pri" onclick="closeShift()">Cerrar turno</button></div>
+<div class="card" style="margin-top:10px"><h2>Movimientos</h2>${a.slice().reverse().map(s=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--l)"><span>${esc(s.d)}<div class="mut">${new Date(s.t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})} · ${ML[s.m]}</div></span><b>${f(s.total)}</b></div>`).join('')||'<p class="mut">Sin movimientos en este turno.</p>'}</div>${informes()}`}
+let rp='day',rd=T();
+function range(){const d=rd,y=+d.slice(0,4),m=+d.slice(5,7);
+if(rp=='day')return[d,d,'Día '+d];
+if(rp=='month')return[d.slice(0,7)+'-01',d.slice(0,7)+'-31',MN[m-1]+' '+y];
+if(rp=='sem'){const a=m<=6;return[y+(a?'-01-01':'-07-01'),y+(a?'-06-31':'-12-31'),'Semestre '+(a?1:2)+' '+y+(a?' (ene-jun)':' (jul-dic)')]}
+return[y+'-01-01',y+'-12-31','Año '+y]}
+function repData(){const[a,b,lb]=range(),l=S.sales.filter(s=>{const d=iso(new Date(s.t));return d>=a&&d<=b}),c=byM(l),mem=sum(l.filter(s=>s.k=='mem')),pr=sum(l.filter(s=>s.k=='prod'));let mo='';
+if(rp=='sem'||rp=='year'){const g={};l.forEach(s=>{const k=iso(new Date(s.t)).slice(0,7);g[k]=(g[k]||0)+s.total});mo='\n\nPor mes:\n'+(Object.keys(g).sort().map(k=>MN[+k.slice(5)-1]+': '+f(g[k])).join('\n')||'Sin movimientos')}
+return{txt:`INFORME - ${S.name}\n${lb}\n\nEfectivo: ${f(c.ef)}\nTransferencia (Nequi/Bancolombia): ${f(c.nq)}${c.tj?'\nTarjeta (anterior): '+f(c.tj):''}\n\nMembresías: ${f(mem)}\nProductos: ${f(pr)}\nTOTAL: ${f(mem+pr)}\nMovimientos: ${l.length}${mo}`}}
+function informes(){return`<div class="card" style="margin-top:10px"><h2>Informes</h2><div class="chips">${[['day','Día'],['month','Mes'],['sem','Semestre'],['year','Año']].map(x=>`<button class="chip ${rp==x[0]?'on':''}" onclick="rp='${x[0]}';render()">${x[1]}</button>`).join('')}</div><p class="mut">Fecha de referencia (el informe abarca el periodo que la contiene)</p><input type="date" value="${rd}" onchange="rd=this.value||T();render()"><pre>${esc(repData().txt)}</pre><button class="act" style="width:100%" onclick="copy(repData().txt)">Copiar informe</button></div>`}
+function copy(x){const t=x||report();try{navigator.clipboard.writeText(t).then(()=>toast('Reporte copiado'),fb)}catch(e){fb()}function fb(){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();toast('Reporte copiado')}}
+function closeShift(){modal(`<h2>Reporte del turno</h2><pre>${esc(report())}</pre><button class="act" style="width:100%;margin-bottom:8px" onclick="copy()">Copiar reporte</button><button class="pri" style="width:100%" onclick="S.shift=Date.now();sv();close();render();toast('Turno cerrado')">Cerrar turno y empezar uno nuevo</button>`)}
+function cfg(){return`<h1>Configuración</h1><div class="card"><p class="mut">Nombre del gimnasio</p><input value="${esc(S.name)}" onchange="S.name=this.value||'Mi Gym';sv();render()"><p class="mut">Color principal</p><input type="color" value="${S.color}" onchange="S.color=this.value;sv();render()" style="height:46px"><div class="chips">${['#D32F2F','#1565C0','#2E7D32','#6A1B9A','#E65100'].map(c=>`<button class="chip" style="background:${c};width:38px;height:38px" onclick="S.color='${c}';sv();render()"></button>`).join('')}</div>
+<p class="mut">Logo</p><input type="file" accept="image/*" onchange="setLogo(this.files[0])"><button class="out" onclick="S.logo='';sv();render()">Quitar logo</button></div>
+<div class="card"><h2>Respaldo de datos</h2><p class="mut">${S.bk?'Último respaldo: '+S.bk:'Aún no has hecho un respaldo.'}</p><button class="act" style="width:100%;margin:8px 0" onclick="exportDB()">Exportar respaldo (Drive / WhatsApp)</button><p class="mut">Restaurar desde un archivo de respaldo</p><input type="file" onchange="importDB(this.files[0]);this.value=''"></div>
+<div class="card"><h2>Planes</h2>${Object.values(PL).map(p=>`<div class="row"><span>${p.n}</span><b>${f(p.p)}</b></div>`).join('')}</div>
+<button class="out" onclick="resetAll()">Borrar todos los datos</button><p class="mut" style="margin-top:10px">Versión 1.4 · los datos se guardan solo en este celular</p>`}
+function resetAll(){ask('¿Borrar TODOS los datos (socios, productos, combos y ventas)? Esta acción no se puede deshacer. Haz un respaldo antes.',()=>{try{localStorage.removeItem(K)}catch(e){}S=seed();cart=[];sv();render();toast('Datos borrados: todo en 0')})}
+function ask(m,fn){window._ok=fn;modal(`<h2>Confirmar</h2><p style="margin:8px 0 14px">${esc(m)}</p><div class="grid"><button class="out" onclick="close()">Cancelar</button><button class="pri" onclick="close();window._ok()">Aceptar</button></div>`)}
+function setLogo(file){if(!file)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),s=160/Math.max(i.width,i.height);c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');sv();render()};i.src=r.result};r.readAsDataURL(file)}
+function exportDB(){S.bk=T();sv();const n='respaldo-gym-'+T()+'.json',j=JSON.stringify(S);
+if(window.Android&&Android.share){Android.share(n,j)}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=n;a.click()}render()}
+function importDB(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.prods)||!Array.isArray(d.mem)||!Array.isArray(d.sales)||!Array.isArray(d.combos))throw 0;
+ask('Se reemplazarán todos los datos actuales por los del respaldo. ¿Continuar?',()=>{S=d;migrate();render();toast('Respaldo restaurado')})}catch(e){toast('Archivo de respaldo no válido')}};r.readAsText(file)}
+render();
+</script></body></html>
